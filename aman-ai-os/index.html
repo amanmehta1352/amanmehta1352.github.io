@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AMAN AI OS — Mission Control</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{--bg:#f3f6fc;--card:#fff;--ink:#14243b;--muted:#5c6d82;--line:#dce5f1;
+    --blue:#1858da;--teal:#008c78;--red:#bd3847;--amber:#925100}
+  body.dark{--bg:#0d1728;--card:#15243a;--ink:#eaf1fe;--muted:#adc0da;
+    --line:#31435b;--blue:#83aaff;--teal:#54d3b5;--red:#ff9ba4;--amber:#ffc07e}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;
+    background:var(--bg);color:var(--ink)}
+  header{background:linear-gradient(125deg,#112541,#2257a0 70%,#087e81);
+    color:#fff;padding:18px 16px 20px}
+  header h1{margin:0 0 2px;font-size:22px}
+  header p{margin:0;color:#e1edff;font-size:13px}
+  .wrap{padding:14px 12px 40px;max-width:640px;margin:auto}
+  .demo{background:#fff0d8;color:#925100;border:1px solid #e8c98a;border-radius:10px;
+    padding:10px 12px;margin:12px 0;font-size:13px}
+  body.dark .demo{background:#3a2c10;color:#ffc07e;border-color:#6b5518}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+    padding:14px;min-width:0}
+  .card h3{margin:0 0 4px;font-size:13px;color:var(--muted);font-weight:600}
+  .metric{font-size:28px;font-weight:800;line-height:1.1}
+  .tag{display:inline-block;border-radius:20px;padding:3px 9px;font-size:11px;
+    font-weight:700;background:#ffe5e8;color:var(--red)}
+  .tag.ok{background:#d9f7ec;color:#006b50}
+  .tag.warn{background:#fff0d8;color:var(--amber)}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--card);
+    color:var(--ink);border-radius:9px;padding:9px 13px;font-weight:650;font:inherit}
+  button.primary{background:#1858da;color:#fff;border-color:#1858da}
+  button.danger{color:var(--red)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input,textarea{width:100%;padding:10px;border:1px solid var(--line);
+    border-radius:9px;background:var(--card);color:var(--ink);font:inherit}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}
+  .task{border-bottom:1px solid var(--line);padding:10px 0}
+  .task:last-child{border-bottom:0}
+  .task b{font-size:14px}
+  .muted{color:var(--muted);font-size:13px}
+  .events{font:12px/1.6 ui-monospace,monospace;background:var(--bg);
+    border-radius:8px;padding:10px;white-space:pre-wrap;margin-top:8px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <div><h1>AMAN AI OS</h1><p>Mission control · Telegram Mini App</p></div>
+    <button id="theme" aria-label="Toggle theme">◐ Theme</button>
+  </div>
+</header>
+<div class="wrap">
+  <div class="demo"><b>DEMO DATA — not wired to the gateway yet.</b>
+  These cards show the shape of the live data. Set <code>GATEWAY_URL</code>
+  in the script below and serve this file over HTTPS to go live.</div>
+
+  <div class="grid">
+    <div class="card"><h3>Registered workers</h3><div class="metric" id="mWorkers">16</div>
+      <span class="muted">all STOPPED (pilot)</span></div>
+    <div class="card"><h3>Production STOP</h3><div class="metric"><span class="tag">STOP</span></div>
+      <span class="muted">all 5 projects</span></div>
+    <div class="card"><h3>Tasks</h3><div class="metric" id="mTasks">0</div>
+      <span class="muted" id="mTasksNote">no live tasks yet</span></div>
+    <div class="card"><h3>Gateway</h3><div class="metric" style="font-size:20px" id="mHealth">not checked</div>
+      <span class="muted" id="mHealthNote">tap Refresh to check</span></div>
+  </div>
+
+  <div class="card">
+    <h3>New command</h3>
+    <textarea id="cmdInput" placeholder="Type a task in plain words…"></textarea>
+    <div class="row">
+      <button class="primary" id="sendCmd">Send command</button>
+      <button id="refresh">Refresh</button>
+    </div>
+    <p class="muted" id="cmdResult">Commands are recorded as BLOCKED while STOP is on.</p>
+  </div>
+
+  <div class="card">
+    <h3>Task detail</h3>
+    <div id="taskList"><p class="muted">No tasks yet. Send a command above, or tap Refresh after the gateway has tasks.</p></div>
+  </div>
+
+  <div class="card">
+    <h3>Approval</h3>
+    <p class="muted">Approval binds the exact artifact hash. Stale revisions are rejected by the gateway.</p>
+    <div class="row">
+      <input id="approveTaskId" placeholder="task id">
+      <input id="approveHash" placeholder="artifact sha256 / hash">
+    </div>
+    <div class="row">
+      <button class="primary" id="approveBtn">Approve delivery</button>
+      <button class="danger" id="rejectBtn">Reject</button>
+    </div>
+    <p class="muted" id="approveResult"></p>
+  </div>
+</div>
+
+<script>
+/* Set GATEWAY_URL to the live gateway origin (HTTPS in production).
+   Leave empty to keep the demo-data shell. initData is sent to
+   POST /auth/telegram for owner validation when wired. */
+const GATEWAY_URL = ""; // e.g. "https://aios.example.com"
+const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+if (tg) { tg.ready(); tg.expand(); }
+
+document.getElementById('theme').onclick = () =>
+  document.body.classList.toggle('dark');
+
+async function api(path, opts) {
+  if (!GATEWAY_URL) throw new Error("GATEWAY_URL not set — demo mode");
+  const res = await fetch(GATEWAY_URL + path, opts);
+  if (!res.ok) throw new Error(path + " → HTTP " + res.status);
+  return res.json();
+}
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,
+  c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+
+async function refresh() {
+  try {
+    const h = await api('/health');
+    document.getElementById('mHealth').textContent = h.status;
+    document.getElementById('mHealthNote').textContent =
+      "STOP: " + h.stop + " · DB: " + h.db;
+    const w = await api('/workers');
+    document.getElementById('mWorkers').textContent = w.workers.length;
+    const t = await api('/tasks');
+    document.getElementById('mTasks').textContent = t.tasks.length;
+    document.getElementById('mTasksNote').textContent =
+      t.tasks.length ? "latest first" : "no live tasks yet";
+    const list = document.getElementById('taskList');
+    list.innerHTML = t.tasks.length ? "" :
+      "<p class='muted'>No tasks yet.</p>";
+    t.tasks.slice(0, 5).forEach(task => {
+      const div = document.createElement('div');
+      div.className = 'task';
+      div.innerHTML = "<b>" + esc(task.id) + "</b> · " + esc(task.status) +
+        "<br><span class='muted'>" + esc(task.created_at) + "</span>" +
+        "<div class='events'>" + esc(JSON.stringify(task.events || [], null, 1)) + "</div>";
+      list.appendChild(div);
+    });
+  } catch (e) {
+    document.getElementById('mHealth').textContent = 'unreachable';
+    document.getElementById('mHealthNote').textContent = String(e.message || e);
+  }
+}
+
+document.getElementById('refresh').onclick = refresh;
+
+document.getElementById('sendCmd').onclick = async () => {
+  const input = document.getElementById('cmdInput').value.trim();
+  if (!input) return;
+  const out = document.getElementById('cmdResult');
+  try {
+    const data = await api('/commands', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({owner_id: 'owner-1',
+        project_id: 'mechanical-master-books', input,
+        idempotency_key: 'miniapp-' + Date.now(),
+        scope: 'telegram-miniapp'})});
+    out.textContent = "Recorded. Task " + data.task.id +
+      " · status " + data.task.status +
+      (data.duplicate ? " (duplicate)" : "");
+    refresh();
+  } catch (e) { out.textContent = "Failed: " + (e.message || e); }
+};
+
+async function decide(decision) {
+  const taskId = document.getElementById('approveTaskId').value.trim();
+  const hash = document.getElementById('approveHash').value.trim();
+  const out = document.getElementById('approveResult');
+  if (!taskId || !hash) { out.textContent = "Task id and artifact hash are both required."; return; }
+  try {
+    const data = await api('/tasks/' + encodeURIComponent(taskId) + '/approve', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({owner_id: 'owner-1', artifact_hash: hash, decision})});
+    out.textContent = "Recorded: " + decision + " · task now " + data.task.status;
+    refresh();
+  } catch (e) { out.textContent = "Failed: " + (e.message || e); }
+}
+document.getElementById('approveBtn').onclick = () => decide('approve');
+document.getElementById('rejectBtn').onclick = () => decide('reject');
+
+if (GATEWAY_URL) refresh();
+</script>
+</body>
+</html>
