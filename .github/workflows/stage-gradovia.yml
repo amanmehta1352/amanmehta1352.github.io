@@ -1,0 +1,44 @@
+name: Stage Gradovia Academy site
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/stage-gradovia.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: gradovia-site-staging
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: amanmehta1352/DIPLOMA-BOY
+          path: gradovia-source
+          persist-credentials: false
+      - name: Stage the public web app
+        shell: bash
+        run: |
+          set -euo pipefail
+          git switch -c "gradovia-site-${GITHUB_RUN_ID}"
+          mkdir -p gradovia-academy
+          for file in index.html next.html book.html level-book.html edition.html solve.html privacy.html terms.html delete-data.html manifest.webmanifest sw.js; do
+            install -m 644 "gradovia-source/$file" "gradovia-academy/$file"
+          done
+          rsync -a --delete gradovia-source/icons/ gradovia-academy/icons/
+          rsync -a --delete gradovia-source/library/ gradovia-academy/library/
+          rsync -a --delete gradovia-source/content/ gradovia-academy/content/
+          test -s gradovia-academy/index.html
+          test -s gradovia-academy/library/manifest.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- gradovia-academy
+          if git diff --cached --quiet; then
+            echo 'The published app already matches this source.'
+            exit 0
+          fi
+          git commit -m "Stage Gradovia Academy from $(git -C gradovia-source rev-parse --short HEAD)"
+          git push origin "HEAD:refs/heads/gradovia-site-${GITHUB_RUN_ID}"
