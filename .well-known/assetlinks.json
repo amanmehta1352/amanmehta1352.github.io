@@ -1,1 +1,12 @@
-[]
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.gradovia.academy",
+      "sha256_cert_fingerprints": [
+        "61:B9:BF:CF:14:38:15:DE:01:65:CC:B0:13:FC:50:D0:AE:C2:4A:D9:9E:6A:B9:F8:9E:A6:3B:8D:E0:75:3A:03"
+      ]
+    }
+  }
+]
