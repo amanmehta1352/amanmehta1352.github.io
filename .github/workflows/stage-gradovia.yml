@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/stage-gradovia.yml']
+  schedule:
+    - cron: '23 */2 * * *'   # every 2 hours: the branded link follows DIPLOMA-BOY main by itself
   workflow_dispatch:
 permissions:
   contents: write
@@ -23,7 +25,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git switch -c "gradovia-site-${GITHUB_RUN_ID}"
           mkdir -p gradovia-academy
           for file in index.html next.html book.html level-book.html edition.html solve.html privacy.html terms.html delete-data.html manifest.webmanifest sw.js; do
             install -m 644 "gradovia-source/$file" "gradovia-academy/$file"
@@ -41,4 +42,5 @@ jobs:
             exit 0
           fi
           git commit -m "Stage Gradovia Academy from $(git -C gradovia-source rev-parse --short HEAD)"
-          git push origin "HEAD:refs/heads/gradovia-site-${GITHUB_RUN_ID}"
+          # publish straight to main: the branded link must never lag behind the app
+          git push origin HEAD:main
